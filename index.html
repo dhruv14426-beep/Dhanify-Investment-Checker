@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>💹 DHANIFY</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin:0; padding:0; font-family: sans-serif; }
+    body { background: linear-gradient(135deg,#f3f9f4,#d9f0e1); display:flex; justify-content:center; padding:20px; }
+    .container { background: rgba(255,255,255,0.35); backdrop-filter: blur(20px); border-radius:25px; padding:30px; width:95%; max-width:1000px; box-shadow:0 15px 50px rgba(0,0,0,0.2); }
+    h1 { text-align:center; margin-bottom:25px; font-size:2em; font-weight:700; background: linear-gradient(90deg,#43cea2,#185a9d); -webkit-background-clip: text; color: transparent; }
+    .tabs { display:flex; justify-content:center; margin-bottom:20px; flex-wrap:wrap; gap:10px; }
+    .tab-btn { padding:12px 28px; border:none; background: linear-gradient(135deg,#c3ffdd,#7ea4f5); border-radius:30px; cursor:pointer; transition:0.4s; }
+    .tab-btn.active { background: linear-gradient(135deg,#43cea2,#185a9d); color: white; }
+    .tab-btn:hover { transform: translateY(-3px); }
+    section { display: none; }
+    section.active { display: block; margin-top:15px; }
+    .input-grid { display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:20px; }
+    @media(max-width:700px) { .input-grid { grid-template-columns:1fr; } }
+    input, select { padding:10px; border-radius:10px; border:none; width:100%; margin-top:5px; }
+    button.calculate { width:100%; background:#185a9d; color:white; padding:12px; border:none; border-radius:15px; margin-top:15px; cursor:pointer; transition:0.3s; }
+    button.calculate:hover { background:#2e86c1; }
+    table { width:100%; border-collapse:collapse; margin-top:20px; background: rgba(255,255,255,0.2); border-radius:10px; overflow:hidden; }
+    th, td { padding:10px; text-align:center; border-bottom:1px solid rgba(255,255,255,0.3); }
+    th { background: rgba(255,255,255,0.4); font-weight:600; }
+    tr:hover { background: rgba(255,255,255,0.4); }
+    .summary { margin-top:15px; text-align:center; padding:10px; background: rgba(255,255,255,0.25); border-radius:15px; }
+    .chart-container { margin-top:20px; }
+
+    /* Zodiac */
+    .zodiac-container {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(100px,1fr));
+        gap: 15px;
+        margin-top: 20px;
+    }
+    .zodiac-card {
+        background: rgba(255,255,255,0.25);
+        padding: 15px;
+        border-radius: 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: transform 0.2s, background 0.2s;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 120px;
+        font-size: 0.85em;
+    }
+    .zodiac-card:hover {
+        transform: translateY(-3px);
+        background: rgba(255,255,255,0.35);
+    }
+    .zodiac-card h3 {
+        font-size: 1em;
+        margin: 5px 0;
+    }
+    .zodiac-card .symbol {
+        font-size: 2em;
+        margin-bottom:5px;
+    }
+    .zodiac-card ul {
+        display: none;
+        text-align: left;
+        margin-top: 5px;
+        list-style-type: disc;
+        padding-left: 15px;
+        font-size: 0.75em;
+    }
+    .zodiac-card ul.active {
+        display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>DHANIFY</h1>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="calculator">📊 Calculator</button>
+      <button class="tab-btn" data-tab="compare">📈 Compare Funds</button>
+      <button class="tab-btn" data-tab="schemes">🏦 Schemes</button>
+      <button class="tab-btn" data-tab="retirement">🎯 Retirement Goal</button>
+      <button class="tab-btn" data-tab="zodiac">🔮 Zodiac Tips</button>
+    </div>
+
+    <!-- ========== Calculator Tab ========== -->
+    <section id="calculator" class="active">
+      <div class="input-grid">
+        <div><label id="amountLabel">Monthly SIP / Lumpsum Amount (₹)</label><input type="number" id="amount" value="5000"></div>
+        <div><label>Investment Duration (Years)</label><input type="number" id="years" value="10"></div>
+        <div><label>Expected Annual Return (%)</label><input type="number" id="rate" value="12"></div>
+        <div><label>Inflation (%)</label><input type="number" id="inflation" value="6"></div>
+        <div><label>Compounding per year</label><select id="n"><option value="12">12 (monthly)</option><option value="4">4 (quarterly)</option><option value="1">1 (yearly)</option></select></div>
+      </div>
+      <div style="margin-bottom:15px;"><button id="modeBtn">SIP Mode</button></div>
+      <button class="calculate" onclick="calculate()">Calculate</button>
+      <div class="summary" id="summary"></div>
+      <div class="chart-container">
+        <canvas id="chart" width="700" height="350"></canvas>
+      </div>
+      <table id="yearTable">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Investment Value (₹)</th>
+            <th>Inflation Adjusted (₹)</th>
+            <th>FD Value (₹)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- ========== Compare Funds Tab ========== -->
+    <section id="compare">
+      <div class="fund-selection">
+        <label><input type="checkbox" class="fund" value="SBI Bluechip Fund"> SBI Bluechip Fund</label>
+        <label><input type="checkbox" class="fund" value="HDFC Small Cap Fund"> HDFC Small Cap Fund</label>
+        <label><input type="checkbox" class="fund" value="ICICI Value Discovery Fund"> ICICI Value Discovery Fund</label>
+        <label><input type="checkbox" class="fund" value="Axis Long Term Equity"> Axis Long Term Equity</label>
+        <label><input type="checkbox" class="fund" value="Parag Parikh Flexi Cap"> Parag Parikh Flexi Cap</label>
+        <label><input type="checkbox" class="fund" value="UTI Nifty Index Fund"> UTI Nifty Index Fund</label>
+      </div>
+      <button class="calculate" onclick="compareFunds()">Compare Selected</button>
+      <div class="chart-container">
+        <canvas id="compareChart" width="700" height="350"></canvas>
+        <canvas id="comparePie" width="350" height="350"></canvas>
+      </div>
+      <table id="compareTable" style="display:none;">
+        <thead><tr><th>Fund Name</th><th>Category</th><th>1Y Return (%)</th><th>3Y Return (%)</th><th>5Y Return (%)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- ========== Schemes Tab ========== -->
+    <section id="schemes">
+      <h2>🏦 Top Mutual Fund Schemes in India</h2>
+      <table>
+        <thead><tr><th>Scheme Name</th><th>Category</th><th>1Y Return (%)</th><th>3Y Return (%)</th><th>5Y Return (%)</th></tr></thead>
+        <tbody>
+          <tr><td>SBI Small Cap Fund</td><td>Equity - Small Cap</td><td>42.3</td><td>27.8</td><td>26.5</td></tr>
+          <tr><td>HDFC Flexi Cap Fund</td><td>Equity - Flexi Cap</td><td>36.5</td><td>22.4</td><td>18.6</td></tr>
+          <tr><td>ICICI Prudential Bluechip Fund</td><td>Equity - Large Cap</td><td>28.1</td><td>16.7</td><td>13.9</td></tr>
+          <tr><td>Axis Long Term Equity Fund</td><td>ELSS (Tax Saving)</td><td>25.8</td><td>14.2</td><td>12.7</td></tr>
+          <tr><td>UTI Nifty Index Fund</td><td>Index Fund</td><td>23.6</td><td>13.4</td><td>11.5</td></tr>
+          <tr><td>Parag Parikh Flexi Cap Fund</td><td>Flexi Cap</td><td>31.4</td><td>21.3</td><td>18.2</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ========== Retirement Goal Tab ========== -->
+    <section id="retirement">
+      <h2>🎯 Retirement Goal Achiever</h2>
+      <div class="input-grid">
+        <div><label>Current Age</label><input type="number" id="currentAge" value="30"></div>
+        <div><label>Retirement Age</label><input type="number" id="retireAge" value="60"></div>
+        <div><label>Target Retirement Corpus (₹)</label><input type="number" id="retireGoal" value="10000000"></div>
+        <div><label>Expected Annual Return (%)</label><input type="number" id="retireRate" value="12"></div>
+      </div>
+      <button class="calculate" onclick="calculateRetirement()">Calculate SIP</button>
+      <div class="summary" id="retireSummary"></div>
+      <div class="chart-container">
+        <canvas id="retireChart" width="700" height="350"></canvas>
+      </div>
+    </section>
+
+    <!-- ========== Zodiac Tips Tab ========== -->
+    <section id="zodiac">
+      <div class="zodiac-container" id="zodiacContainer"></div>
+    </section>
+
+  </div>
+
+  <script>
+    // ===== Tab switching =====
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.getAttribute('data-tab');
+        document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+        document.getElementById(tab).classList.add('active');
+      });
+    });
+
+    // ===== SIP / Lumpsum + FD Comparison =====
+    let mode = 'sip';
+    document.getElementById('modeBtn').addEventListener('click', () => {
+      mode = (mode === 'sip' ? 'lumpsum' : 'sip');
+      document.getElementById('modeBtn').textContent = mode === 'sip' ? 'SIP Mode' : 'Lumpsum Mode';
+      document.getElementById('amountLabel').textContent = mode === 'sip' ? 'Monthly SIP Amount (₹)' : 'Lumpsum Amount (₹)';
+    });
+
+    function formatINR(num) {
+      if (num >= 10000000) return (num/10000000).toFixed(2) + ' Cr';
+      if (num >= 100000) return (num/100000).toFixed(2) + ' L';
+      return Math.round(num).toLocaleString('en-IN');
+    }
+
+    // Preset FD rates of some Indian banks (annual %)
+    const fdRates = { "SBI":6.5,"HDFC":6.7,"ICICI":6.6,"Axis":6.8,"PNB":6.4 };
+
+    let chartInstance;
+    function calculate() {
+      const amount = parseFloat(document.getElementById('amount').value);
+      const years = parseInt(document.getElementById('years').value);
+      const rate = parseFloat(document.getElementById('rate').value)/100;
+      const inflation = parseFloat(document.getElementById('inflation').value)/100;
+      const n = parseInt(document.getElementById('n').value);
+
+      let labels=[], data=[], inflData=[], yearFD={}, tableRows=[];
+      for(const bank in fdRates) yearFD[bank]=0;
+      let value=0,totalInvested=0;
+
+      for(let y=1;y<=years;y++){
+        if(mode==='sip'){
+          for(let m=1;m<=12;m++){
+            value=(value+amount)*(1+rate/n);
+            totalInvested+=amount;
+            for(const bank in fdRates){
+              let rfd = fdRates[bank]/100;
+              yearFD[bank] = (yearFD[bank]+amount)*(1+rfd/n);
+            }
+          }
+        } else {
+          if(y===1){value=amount; totalInvested=amount; for(const bank in fdRates) yearFD[bank]=amount;}
+          value=value*Math.pow(1+rate/n,n);
+          for(const bank in fdRates){
+            let rfd = fdRates[bank]/100;
+            yearFD[bank] = yearFD[bank]*Math.pow(1+rfd/n,n);
+          }
+        }
+        labels.push('Year '+y);
+        data.push(value);
+        inflData.push(value/Math.pow(1+inflation,y));
+
+        let fdStr = Object.entries(yearFD).map(([b,v])=>`${b}: ₹${formatINR(v)}`).join("<br>");
+        tableRows.push(`<tr><td>${y}</td><td>${formatINR(value)}</td><td>${formatINR(value/Math.pow(1+inflation,y))}</td><td>${fdStr}</td></tr>`);
+      }
+
+      document.getElementById('summary').innerHTML=
+        `Total Invested: ₹${formatINR(totalInvested)}<br>`+
+        `Estimated Value: ₹${formatINR(value)}<br>`+
+        `Inflation Adjusted: ₹${formatINR(value/Math.pow(1+inflation,years))}<br>`+
+        `Estimated Gain: ₹${formatINR(value-totalInvested)}`;
+
+      document.querySelector('#yearTable tbody').innerHTML=tableRows.join('');
+
+      const ctx=document.getElementById('chart').getContext('2d');
+      if(chartInstance) chartInstance.destroy();
+      let datasets=[
+        {label:'Investment Value', data:data, borderColor:'#185a9d', backgroundColor:'rgba(24,90,157,0.2)', fill:true, tension:0.3},
+        {label:'Inflation Adjusted', data:inflData, borderColor:'#43cea2', backgroundColor:'rgba(67,206,162,0.2)', fill:true, tension:0.3}
+      ];
+      chartInstance=new Chart(ctx,{type:'line', data:{labels:labels, datasets:datasets}, options:{responsive:false, plugins:{legend:{display:true}}, scales:{y:{beginAtZero:true}}}});
+    }
+
+    // Zodiac symbols and tips
+const zodiacData = [
+  { name:"Aries", symbol:"♈", tips:["Start with growth funds","Avoid high risk impulsively"] },
+  { name:"Taurus", symbol:"♉", tips:["Prefer stable funds","Build a safety net"] },
+  { name:"Gemini", symbol:"♊", tips:["Diversify between equity & debt","Use SIPs consistently"] },
+  { name:"Cancer", symbol:"♋", tips:["Less volatile instruments","Prioritize security"] },
+  { name:"Leo", symbol:"♌", tips:["Take calculated risks","Review performance"] },
+  { name:"Virgo", symbol:"♍", tips:["Attention to detail","Balanced portfolio helps"] },
+  { name:"Libra", symbol:"♎", tips:["Balanced funds","Avoid speculation"] },
+  { name:"Scorpio", symbol:"♏", tips:["Research deeply","Long-term view"] },
+  { name:"Sagittarius", symbol:"♐", tips:["Invest globally","High risk with caution"] },
+  { name:"Capricorn", symbol:"♑", tips:["Steady returns","Retirement planning"] },
+  { name:"Aquarius", symbol:"♒", tips:["Innovative sectors","Stay informed"] },
+  { name:"Pisces", symbol:"♓", tips:["Avoid impulsive decisions","Use hybrid funds"] }
+];
+
+const zcont = document.getElementById('zodiacContainer');
+zodiacData.forEach(z=>{
+  const card = document.createElement('div');
+  card.className='zodiac-card';
+  card.innerHTML = `<div class="symbol">${z.symbol}</div><h3>${z.name}</h3><ul>${z.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`;
+  card.addEventListener('click', ()=>{
+    card.querySelector('ul').classList.toggle('active');
+  });
+  zcont.appendChild(card);
+});
+</script>
+</body>
+</html>
